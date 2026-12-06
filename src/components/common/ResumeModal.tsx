@@ -152,21 +152,21 @@ export const ResumeModal: React.FC<ResumeModalProps> = ({ isOpen, onClose }) => 
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header bar */}
-        <div className="flex items-center justify-between p-6 border-b border-white/10 bg-slate-900/60">
-          <div>
-            <h2 className="font-heading font-black text-xl sm:text-2xl text-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-6 border-b border-white/10 bg-slate-900/60">
+          <div className="min-w-0">
+            <h2 className="font-heading font-black text-lg sm:text-2xl text-white">
               CURRICULUM VITAE
             </h2>
-            <p className="text-xs font-mono text-cyan-400">
+            <p className="text-[11px] sm:text-xs font-mono text-cyan-400 truncate">
               FUZAIL AHMED • JAVA FULL STACK &amp; ENTERPRISE ERP DEVELOPER
             </p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <a
               href="/Fuzail_Ahmed_Resume.pdf"
               download="Fuzail_Ahmed_Resume.pdf"
               onClick={() => void trackResumeEvent('pdf_download', 'Direct PDF Download')}
-              className="btn-primary text-xs py-2 px-3.5 inline-flex items-center gap-1.5"
+              className="btn-primary text-xs py-2 px-3 sm:px-3.5 inline-flex items-center gap-1.5"
               title="Download compiled PDF file directly"
             >
               <Download size={14} />
@@ -174,8 +174,9 @@ export const ResumeModal: React.FC<ResumeModalProps> = ({ isOpen, onClose }) => 
             </a>
 
             <button
+              type="button"
               onClick={handleDownload}
-              className="btn-secondary text-xs py-2 px-3.5 inline-flex items-center gap-1.5 hidden sm:inline-flex"
+              className="btn-secondary text-xs py-2 px-3 sm:px-3.5 hidden sm:inline-flex items-center gap-1.5"
               title="Open printable HTML preview"
             >
               <Printer size={14} />
@@ -183,11 +184,13 @@ export const ResumeModal: React.FC<ResumeModalProps> = ({ isOpen, onClose }) => 
             </button>
 
             <button
+              type="button"
               onClick={onClose}
-              className="p-2 rounded-full bg-slate-800 text-slate-300 hover:text-white focus:outline-none"
-              aria-label="Close resume modal"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-950/50 hover:bg-red-900/60 border border-red-500/40 text-xs font-mono font-bold text-red-200 hover:text-white transition-all focus:outline-none"
+              aria-label="Cancel and close resume modal"
             >
-              <X size={18} />
+              <X size={14} />
+              <span>CANCEL</span>
             </button>
           </div>
         </div>
@@ -385,7 +388,7 @@ export const ResumeModal: React.FC<ResumeModalProps> = ({ isOpen, onClose }) => 
 
           {/* Bottom direct download CTA */}
           <div className="p-4 rounded-2xl bg-cyan-950/30 border border-cyan-500/30 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div>
+            <div className="text-center sm:text-left">
               <span className="font-heading font-bold text-white text-sm block">
                 Looking for the full PDF file?
               </span>
@@ -393,15 +396,25 @@ export const ResumeModal: React.FC<ResumeModalProps> = ({ isOpen, onClose }) => 
                 Updated with verified Tech Solution ERP experience &amp; verified project links.
               </span>
             </div>
-            <a
-              href="/Fuzail_Ahmed_Resume.pdf"
-              download="Fuzail_Ahmed_Resume.pdf"
-              onClick={() => void trackResumeEvent('pdf_download', 'Bottom CTA PDF Download')}
-              className="btn-primary text-xs py-2 px-5 inline-flex items-center gap-2 whitespace-nowrap"
-            >
-              <Download size={14} />
-              <span>DOWNLOAD RESUME PDF</span>
-            </a>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 hover:border-red-400/50 text-xs font-mono font-bold text-slate-300 hover:text-red-200 inline-flex items-center gap-1.5 transition-all"
+              >
+                <X size={14} />
+                <span>CANCEL</span>
+              </button>
+              <a
+                href="/Fuzail_Ahmed_Resume.pdf"
+                download="Fuzail_Ahmed_Resume.pdf"
+                onClick={() => void trackResumeEvent('pdf_download', 'Bottom CTA PDF Download')}
+                className="btn-primary text-xs py-2 px-5 inline-flex items-center gap-2 whitespace-nowrap"
+              >
+                <Download size={14} />
+                <span>DOWNLOAD RESUME PDF</span>
+              </a>
+            </div>
           </div>
         </div>
       </div>

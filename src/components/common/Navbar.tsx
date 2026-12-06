@@ -75,11 +75,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             : 'py-3.5 bg-[#030712]/90 backdrop-blur-xl border-b border-white/10 shadow-lg'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 flex items-center justify-between gap-2 sm:gap-3">
           {/* Logo / Monogram */}
           <button
             onClick={handleLogoClick}
-            className="group flex items-center gap-3 text-left focus:outline-none"
+            className="group flex items-center gap-2.5 text-left focus:outline-none shrink-0"
             aria-label="Fuzail Ahmed Home"
             title="Click 5 times for Developer Easter Egg"
           >
@@ -89,25 +89,25 @@ export const Navbar: React.FC<NavbarProps> = ({
               </span>
               <div className="absolute -bottom-1 -right-1 w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
             </div>
-            <div className="hidden lg:block text-left">
-              <span className="font-heading font-bold text-white tracking-wide text-xs block group-hover:text-cyan-300 transition-colors">
+            <div className="hidden xl:block text-left">
+              <span className="font-heading font-bold text-white tracking-wide text-xs block group-hover:text-cyan-300 transition-colors whitespace-nowrap">
                 FUZAIL AHMED
               </span>
-              <span className="text-[9px] font-mono tracking-widest text-cyan-400 uppercase font-semibold block">
+              <span className="text-[9px] font-mono tracking-widest text-cyan-400 uppercase font-semibold block whitespace-nowrap">
                 PORTFOLIO
               </span>
             </div>
           </button>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden md:flex items-center gap-1 rounded-full px-3 py-1.5 bg-slate-900/60 border border-white/10 backdrop-blur-md shadow-lg">
+          {/* Desktop Navigation Links (lg+ prevents tablet overlap) */}
+          <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 rounded-full px-2 xl:px-3 py-1.5 bg-slate-900/60 border border-white/10 backdrop-blur-md shadow-lg shrink-0">
             {navLinks.map((link) => {
               const isActive = activeSectionId === link.id;
               return (
                 <button
                   key={link.id}
                   onClick={() => handleLinkClick(link.id)}
-                  className={`relative px-3.5 py-1 rounded-full text-xs font-mono font-medium tracking-wider transition-all duration-300 ${
+                  className={`relative px-2.5 xl:px-3 py-1 rounded-full text-[11px] xl:text-xs font-mono font-medium tracking-wider transition-all duration-300 whitespace-nowrap ${
                     isActive
                       ? 'text-cyan-300 font-bold bg-cyan-500/15 shadow-[0_0_12px_rgba(6,182,212,0.4)]'
                       : 'text-slate-400 hover:text-white hover:bg-white/5'
@@ -122,12 +122,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             })}
           </nav>
 
-          {/* Action Buttons: Sound, Resume, Easter Egg & Mobile Toggle */}
-          <div className="flex items-center gap-2.5">
+          {/* Action Buttons: Compact & Responsive Across All Breakpoints */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Audio Toggle */}
             <button
               onClick={onToggleAudio}
-              className={`p-2 rounded-full border transition-all duration-300 focus:outline-none ${
+              className={`p-2 rounded-full border transition-all duration-300 focus:outline-none shrink-0 ${
                 isAudioPlaying
                   ? 'border-cyan-400 text-cyan-400 bg-cyan-950/40 shadow-[0_0_15px_rgba(6,182,212,0.4)]'
                   : 'border-slate-800 text-slate-400 hover:text-white hover:border-slate-700 bg-slate-900/60'
@@ -135,105 +135,70 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-label={isAudioPlaying ? 'Mute ambient audio' : 'Play ambient audio'}
               title={isAudioPlaying ? 'Mute ambient sound' : 'Enable ambient sci-fi sound'}
             >
-              {isAudioPlaying ? <Volume2 size={16} /> : <VolumeX size={16} />}
+              {isAudioPlaying ? <Volume2 size={15} /> : <VolumeX size={15} />}
             </button>
 
-            {/* Quick Play Voice Control in Navbar */}
-            <AIVoicePlayer compact className="hidden sm:inline-flex" />
+            {/* Quick Play Voice Control in Navbar (2xl+ only to keep laptop bar spacious) */}
+            <AIVoicePlayer compact className="hidden 2xl:inline-flex" />
 
             {/* Quick Developer Console Trigger */}
             <button
               onClick={onOpenEasterEgg}
-              className="hidden lg:flex p-2 rounded-full border border-slate-800 text-slate-400 hover:text-cyan-300 hover:border-cyan-500/50 bg-slate-900/60 transition-all focus:outline-none"
+              className="hidden 2xl:flex p-2 rounded-full border border-slate-800 text-slate-400 hover:text-cyan-300 hover:border-cyan-500/50 bg-slate-900/60 transition-all focus:outline-none shrink-0"
               title="Open Developer Console (Hotkey: F)"
               aria-label="Open Developer Console"
             >
-              <Terminal size={16} />
+              <Terminal size={15} />
             </button>
 
             {/* Experience Mode Trigger */}
             {onOpenExperienceMode && (
               <button
                 onClick={onOpenExperienceMode}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-semibold tracking-wider text-cyan-300 bg-slate-900/80 border border-cyan-500/40 hover:border-cyan-400 hover:bg-cyan-950/40 shadow-[0_0_15px_rgba(6,182,212,0.25)] transition-all transform hover:-translate-y-0.5 focus:outline-none"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] font-mono font-semibold tracking-wider text-cyan-300 bg-slate-900/80 border border-cyan-500/40 hover:border-cyan-400 hover:bg-cyan-950/40 shadow-[0_0_15px_rgba(6,182,212,0.25)] transition-all focus:outline-none whitespace-nowrap shrink-0"
                 title="Switch 3D Visual Experience Mode"
               >
-                <Sparkles size={13} className="text-cyan-400 animate-spin-slow" />
-                <span className="hidden xl:inline text-slate-300">MODE:</span>
+                <Sparkles size={13} className="text-cyan-400 animate-spin-slow shrink-0" />
+                <span className="hidden 2xl:inline text-slate-300">MODE:</span>
                 <span className="text-white font-bold">{activeMode ? activeMode.toUpperCase() : 'CINEMATIC'}</span>
               </button>
             )}
 
-            {/* Watch / Replay Cinematic Intro (when in Cinematic mode) */}
+            {/* Watch / Replay Active Mode Intro */}
             {(!activeMode || activeMode === 'cinematic') && (
-              <>
-                <button
-                  onClick={() => {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                    window.dispatchEvent(new CustomEvent('replay-cinematic-intro'));
-                  }}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-bold tracking-wider text-red-300 bg-red-950/30 border border-red-500/40 hover:border-red-400 hover:bg-red-900/40 shadow-[0_0_15px_rgba(239,68,68,0.3)] transition-all transform hover:-translate-y-0.5 focus:outline-none"
-                  title="Watch Spider-Man & Fuzail Meeting Cinematic Intro"
-                >
-                  <Film size={13} className="text-red-400 animate-pulse" />
-                  <span>CINEMATIC INTRO</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setMode('professional');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                    setTimeout(() => {
-                      window.dispatchEvent(new CustomEvent('replay-robot-intro'));
-                    }, 400);
-                  }}
-                  className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-bold tracking-wider text-cyan-300 bg-cyan-950/30 border border-cyan-500/40 hover:border-cyan-400 hover:bg-cyan-900/40 shadow-[0_0_15px_rgba(6,182,212,0.25)] transition-all transform hover:-translate-y-0.5 focus:outline-none"
-                  title="Experience Fuzail Ahmed's AI Robot Assistant Introduction"
-                >
-                  <Bot size={13} className="text-cyan-400" />
-                  <span>AI ROBOT INTRO</span>
-                </button>
-              </>
+              <button
+                onClick={() => {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  window.dispatchEvent(new CustomEvent('replay-cinematic-intro'));
+                }}
+                className="hidden md:inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] font-mono font-bold tracking-wider text-red-300 bg-red-950/30 border border-red-500/40 hover:border-red-400 hover:bg-red-900/40 shadow-[0_0_15px_rgba(239,68,68,0.3)] transition-all focus:outline-none whitespace-nowrap shrink-0"
+                title="Watch Spider-Man & Fuzail Meeting Cinematic Intro"
+              >
+                <Film size={13} className="text-red-400 animate-pulse shrink-0" />
+                <span className="hidden xl:inline">INTRO</span>
+              </button>
             )}
 
-            {/* Watch / Replay AI Robot Intro (when in Professional mode) */}
             {activeMode === 'professional' && (
-              <>
-                <button
-                  onClick={() => {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                    window.dispatchEvent(new CustomEvent('replay-robot-intro'));
-                  }}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-bold tracking-wider text-cyan-300 bg-cyan-950/40 border border-cyan-400/50 hover:border-cyan-300 hover:bg-cyan-900/40 shadow-[0_0_15px_rgba(6,182,212,0.35)] transition-all transform hover:-translate-y-0.5 focus:outline-none"
-                  title="Replay Fuzail Ahmed's AI Robot Introduction"
-                >
-                  <Bot size={13} className="text-cyan-400 animate-pulse" />
-                  <span>AI ROBOT INTRO</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setMode('cinematic');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                    setTimeout(() => {
-                      window.dispatchEvent(new CustomEvent('replay-cinematic-intro'));
-                    }, 400);
-                  }}
-                  className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-bold tracking-wider text-red-300 bg-red-950/30 border border-red-500/40 hover:border-red-400 hover:bg-red-900/40 shadow-[0_0_15px_rgba(239,68,68,0.25)] transition-all transform hover:-translate-y-0.5 focus:outline-none"
-                  title="Switch to Spider-Man Cinematic Mode"
-                >
-                  <Film size={13} className="text-red-400" />
-                  <span>SPIDER-MAN INTRO</span>
-                </button>
-              </>
+              <button
+                onClick={() => {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  window.dispatchEvent(new CustomEvent('replay-robot-intro'));
+                }}
+                className="hidden md:inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] font-mono font-bold tracking-wider text-cyan-300 bg-cyan-950/40 border border-cyan-400/50 hover:border-cyan-300 hover:bg-cyan-900/40 shadow-[0_0_15px_rgba(6,182,212,0.35)] transition-all focus:outline-none whitespace-nowrap shrink-0"
+                title="Replay Fuzail Ahmed's AI Robot Introduction"
+              >
+                <Bot size={13} className="text-cyan-400 animate-pulse shrink-0" />
+                <span className="hidden xl:inline">ROBOT INTRO</span>
+              </button>
             )}
 
             {/* Resume Button */}
             <button
               onClick={onOpenResume}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-mono font-semibold tracking-wider text-white bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 shadow-[0_0_15px_rgba(6,182,212,0.35)] transition-all transform hover:-translate-y-0.5 focus:outline-none"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] font-mono font-semibold tracking-wider text-white bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 shadow-[0_0_15px_rgba(6,182,212,0.35)] transition-all focus:outline-none whitespace-nowrap shrink-0"
             >
-              <FileText size={13} />
+              <FileText size={13} className="shrink-0" />
               <span>RESUME</span>
             </button>
 
@@ -241,30 +206,30 @@ export const Navbar: React.FC<NavbarProps> = ({
             {onOpenLogin && (
               <button
                 onClick={onOpenLogin}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-medium tracking-wider text-slate-300 hover:text-cyan-300 bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 transition-all focus:outline-none"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] font-mono font-medium tracking-wider text-slate-300 hover:text-cyan-300 bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 transition-all focus:outline-none whitespace-nowrap shrink-0"
                 title="Owner Login"
                 aria-label="Owner Login"
               >
-                <LogIn size={13} />
-                <span className="hidden xl:inline">LOGIN</span>
+                <LogIn size={13} className="shrink-0" />
+                <span>LOGIN</span>
               </button>
             )}
 
-            {/* Mobile Menu Hamburger */}
+            {/* Mobile & Tablet Menu Hamburger (< 1024px) */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 rounded-xl border border-slate-800 text-slate-200 hover:text-white bg-slate-900/70 focus:outline-none"
+              className="lg:hidden p-2 rounded-xl border border-slate-800 text-slate-200 hover:text-white bg-slate-900/70 focus:outline-none shrink-0"
               aria-label="Toggle Navigation Menu"
             >
-              {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+              {mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}
             </button>
           </div>
         </div>
       </header>
 
-      {/* Mobile Navigation Drawer */}
+      {/* Mobile & Tablet Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 md:hidden bg-[#030712]/95 backdrop-blur-2xl flex flex-col justify-between p-6 animate-in fade-in duration-300">
+        <div className="fixed inset-0 z-50 lg:hidden bg-[#030712]/95 backdrop-blur-2xl flex flex-col justify-between p-5 sm:p-6 overflow-y-auto animate-in fade-in duration-300">
           <div className="flex items-center justify-between border-b border-white/10 pb-4">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center font-bold text-white text-sm">
@@ -281,14 +246,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           </div>
 
-          <nav className="flex flex-col gap-3 py-8">
+          <nav className="flex flex-col gap-1.5 py-4">
             {navLinks.map((link) => {
               const isActive = activeSectionId === link.id;
               return (
                 <button
                   key={link.id}
                   onClick={() => handleLinkClick(link.id)}
-                  className={`text-left text-lg font-heading font-medium tracking-wide py-2.5 px-4 rounded-xl transition-all ${
+                  className={`text-left text-base sm:text-lg font-heading font-medium tracking-wide py-2 px-4 rounded-xl transition-all ${
                     isActive
                       ? 'text-cyan-300 bg-cyan-500/10 border-l-4 border-cyan-400 font-bold'
                       : 'text-slate-300 hover:text-white hover:bg-white/5'
