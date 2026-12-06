@@ -210,17 +210,21 @@ function prependLocalList<T>(key: string, item: T) {
   }
 }
 
+const DEFAULT_GA_MEASUREMENT_ID = 'G-CSWL5VS04L';
+
 /**
- * Resolves configured Google Analytics 4 Measurement ID (env first, then runtime override).
+ * Resolves configured Google Analytics 4 Measurement ID (env first, then runtime override, then built-in default).
  */
 export function getConfiguredGAMeasurementId(): string {
   const envId = (import.meta.env.VITE_GA_MEASUREMENT_ID || '').trim();
   if (envId) return envId;
   try {
-    return (localStorage.getItem(STORAGE_KEYS.GA_OVERRIDE_ID) || '').trim();
+    const stored = (localStorage.getItem(STORAGE_KEYS.GA_OVERRIDE_ID) || '').trim();
+    if (stored) return stored;
   } catch {
-    return '';
+    // ignore
   }
+  return DEFAULT_GA_MEASUREMENT_ID;
 }
 
 export function setRuntimeGAMeasurementId(id: string) {
@@ -249,16 +253,20 @@ export function initGoogleAnalytics(overrideId?: string) {
   gaInitializedForId = measurementId;
 
   window.dataLayer = window.dataLayer || [];
-  window.gtag = function gtag(...args: unknown[]) {
-    window.dataLayer?.push(args);
-  };
-  window.gtag('js', new Date());
+  if (typeof window.gtag !== 'function') {
+    window.gtag = function gtag() {
+      // eslint-disable-next-line prefer-rest-params
+      window.dataLayer?.push(arguments);
+    };
+    window.gtag('js', new Date());
+  }
   window.gtag('config', measurementId, {
-    send_page_view: false, // Sent manually with IST metadata
+    send_page_view: false, // Sent explicitly with IST metadata
   });
 
+  const existingScript = document.querySelector(`script[src*="googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}"]`);
   const scriptId = 'ga4-gtag-script';
-  if (!document.getElementById(scriptId)) {
+  if (!existingScript && !document.getElementById(scriptId)) {
     const script = document.createElement('script');
     script.id = scriptId;
     script.async = true;
@@ -530,10 +538,23 @@ function saveAdminToken(token: string, rememberMe: boolean) {
 
 export function getAdminToken(): string | null {
   try {
-    return (
+    const token =
       sessionStorage.getItem(STORAGE_KEYS.ADMIN_TOKEN) ||
-      localStorage.getItem(STORAGE_KEYS.ADMIN_TOKEN)
-    );
+      localStorage.getItem(STORAGE_KEYS.ADMIN_TOKEN);
+
+    if (!token) return null;
+
+    // Never reuse a local-only fallback session on deployed production/preview domains
+    const isLocalHost =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+    if (token.startsWith('local-session-') && !isLocalHost) {
+      logoutAdmin();
+      return null;
+    }
+
+    return token;
   } catch {
     return null;
   }
