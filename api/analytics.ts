@@ -129,7 +129,7 @@ function getRedisConfig() {
   let url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
   let token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 
-  // Also support prefixed Vercel Marketplace env vars (e.g. MYDB_KV_REST_API_URL / MYDB_UPSTASH_REDIS_REST_URL)
+  // Also support prefixed Vercel Marketplace env vars (e.g. STORAGE_KV_REST_API_URL / STORAGE_REST_API_URL / MYDB_REDIS_REST_URL)
   if (!url || !token) {
     for (const [key, val] of Object.entries(process.env)) {
       if (!val) continue;
@@ -145,6 +145,15 @@ function getRedisConfig() {
       if (key.endsWith('_REDIS_REST_URL')) {
         const prefix = key.slice(0, -'_REDIS_REST_URL'.length);
         const matchingToken = process.env[`${prefix}_REDIS_REST_TOKEN`];
+        if (matchingToken) {
+          url = val;
+          token = matchingToken;
+          break;
+        }
+      }
+      if (key.endsWith('_REST_API_URL')) {
+        const prefix = key.slice(0, -'_REST_API_URL'.length);
+        const matchingToken = process.env[`${prefix}_REST_API_TOKEN`];
         if (matchingToken) {
           url = val;
           token = matchingToken;
@@ -379,10 +388,10 @@ export async function GET(request: Request): Promise<Response> {
 
   const detectedRedisKeys = Object.keys(process.env).filter(
     (k) =>
-      k.includes('KV_REST_API') ||
-      k.includes('UPSTASH_REDIS') ||
-      k === 'REDIS_URL' ||
-      k === 'KV_URL'
+      k.includes('REST_API') ||
+      k.includes('REDIS') ||
+      k.includes('KV_') ||
+      k.startsWith('STORAGE_')
   );
 
   const redis = getRedisConfig();
