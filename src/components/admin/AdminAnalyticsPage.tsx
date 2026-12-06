@@ -612,6 +612,23 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
           </div>
         )}
 
+        {snapshot && snapshot.storageMode !== 'redis' && (
+          <div className="p-4 sm:p-5 rounded-2xl bg-amber-950/35 border border-amber-500/40 text-xs text-amber-100 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-mono font-bold text-amber-300">
+                <AlertTriangle size={15} className="shrink-0" />
+                <span>TEMPORARY SERVER MEMORY ACTIVE — CONNECT UPSTASH REDIS FOR PERMANENT LOGS</span>
+              </div>
+              <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-black/40 border border-amber-500/30 text-amber-200">
+                Redis Env Keys: {snapshot.detectedRedisKeys?.length ? snapshot.detectedRedisKeys.join(', ') : 'None Connected'}
+              </span>
+            </div>
+            <p className="text-amber-200/90 leading-relaxed">
+              Right now, visits from other people&apos;s devices are held in temporary Vercel serverless memory and reset whenever Vercel restarts an idle container (~15–30 min). To save <strong>every visit &amp; resume download permanently forever</strong>: open <strong>Vercel → Storage → Create Database → Upstash for Redis (Free $0) → Connect Project</strong>, then <strong>Redeploy</strong> once.
+            </p>
+          </div>
+        )}
+
         {/* 4 Summary KPI Cards (Clickable to Jump Directly to Detailed Logs) */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <button
@@ -917,6 +934,9 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
                     <li><code className="text-slate-200">resume_view</code> — Curriculum Vitae modal opens</li>
                     <li><code className="text-slate-200">project_view</code> — Project case study inspections</li>
                   </ul>
+                  <p className="text-[11px] text-slate-400 pt-1 border-t border-white/5">
+                    <strong className="text-slate-200">Note on 30-min GA4 window:</strong> Google Analytics <em>Realtime</em> only displays the last 30 minutes; older users move into <strong>GA4 → Reports → Acquisition / Engagement</strong> (processed within 12–24 hrs).
+                  </p>
                 </div>
 
                 {snapshot?.storageMode !== 'redis' && (

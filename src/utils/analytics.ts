@@ -44,6 +44,7 @@ export interface GA4EventLog {
 
 export interface AnalyticsSnapshot {
   storageMode: 'redis' | 'memory' | 'local';
+  detectedRedisKeys?: string[];
   totalVisits: number;
   uniqueVisitors: number;
   totalDownloads: number;
@@ -596,6 +597,7 @@ export async function fetchAdminAnalytics(): Promise<AnalyticsSnapshot> {
         const data = (await res.json()) as {
           ok: boolean;
           storageMode: 'redis' | 'memory';
+          detectedRedisKeys?: string[];
           totalVisits: number;
           uniqueVisitors: number;
           totalDownloads: number;
@@ -604,22 +606,58 @@ export async function fetchAdminAnalytics(): Promise<AnalyticsSnapshot> {
         };
 
         if (data.ok) {
-          // Merge server records with any unsynced local records if server is memory-only
           const serverVisits = data.visits || [];
           const serverResumes = data.resumeEvents || [];
 
-          const useMerged = data.storageMode === 'memory' && serverVisits.length === 0 && localVisits.length > 0;
-          const visits = useMerged ? localVisits : serverVisits;
-          const resumeEvents = useMerged && serverResumes.length === 0 ? localResumes : serverResumes;
+          let visits = serverVisits;
+          let resumeEvents = serverResumes;
+
+          // If Redis is not yet connected (temporary serverless memory), merge local cache by session so owner logs aren't lost on cold start
+          if (data.storageMode === 'memory') {
+            const seenSessions = new Set(serverVisits.map((v) => v.sessionId));
+            const mergedVisits = [...serverVisits];
+            localVisits.forEach((lv) => {
+              if (!seenSessions.has(lv.sessionId)) {
+                seenSessions.add(lv.sessionId);
+                mergedVisits.push(lv);
+              }
+            });
+            visits = mergedVisits.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+
+            const seenResumeKeys = new Set(
+              serverResumes.map(
+                (r) => `${r.sessionId}:${r.actionType}:${r.label}:${Math.floor(Date.parse(r.timestamp) / 10000)}`
+              )
+            );
+            const mergedResumes = [...serverResumes];
+            localResumes.forEach((lr) => {
+              const key = `${lr.sessionId}:${lr.actionType}:${lr.label}:${Math.floor(Date.parse(lr.timestamp) / 10000)}`;
+              if (!seenResumeKeys.has(key)) {
+                seenResumeKeys.add(key);
+                mergedResumes.push(lr);
+              }
+            });
+            resumeEvents = mergedResumes.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+          }
+
           const uniqueSet = new Set(visits.map((v) => v.visitorId));
+          const computedDownloads = resumeEvents.filter((r) => r.actionType !== 'resume_view').length;
 
           return {
             storageMode: data.storageMode,
-            totalVisits: useMerged ? visits.length : data.totalVisits,
-            uniqueVisitors: useMerged ? uniqueSet.size : Math.max(data.uniqueVisitors, uniqueSet.size),
-            totalDownloads: useMerged
-              ? resumeEvents.filter((r) => r.actionType !== 'resume_view').length
-              : data.totalDownloads,
+            detectedRedisKeys: data.detectedRedisKeys || [],
+            totalVisits:
+              data.storageMode === 'redis'
+                ? Math.max(data.totalVisits, visits.length)
+                : Math.max(data.totalVisits, visits.length),
+            uniqueVisitors:
+              data.storageMode === 'redis'
+                ? Math.max(data.uniqueVisitors, uniqueSet.size)
+                : uniqueSet.size,
+            totalDownloads:
+              data.storageMode === 'redis'
+                ? Math.max(data.totalDownloads, computedDownloads)
+                : computedDownloads,
             visits,
             resumeEvents,
             gaEvents,

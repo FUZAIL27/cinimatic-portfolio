@@ -300,7 +300,7 @@ export async function POST(request: Request): Promise<Response> {
       if (redis) {
         await redisPipeline([
           ['LPUSH', 'portfolio:visits', JSON.stringify(visit)],
-          ['LTRIM', 'portfolio:visits', 0, 499],
+          ['LTRIM', 'portfolio:visits', 0, 1999],
           ['INCR', 'portfolio:visit_count'],
           ['SADD', 'portfolio:unique_visitors', visitorId],
         ]);
@@ -345,7 +345,7 @@ export async function POST(request: Request): Promise<Response> {
       if (redis) {
         const cmds: (string | number)[][] = [
           ['LPUSH', 'portfolio:resume_events', JSON.stringify(record)],
-          ['LTRIM', 'portfolio:resume_events', 0, 499],
+          ['LTRIM', 'portfolio:resume_events', 0, 1999],
         ];
         if (actionType !== 'resume_view') {
           cmds.push(['INCR', 'portfolio:resume_download_count']);
@@ -377,12 +377,20 @@ export async function GET(request: Request): Promise<Response> {
     return Response.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
 
+  const detectedRedisKeys = Object.keys(process.env).filter(
+    (k) =>
+      k.includes('KV_REST_API') ||
+      k.includes('UPSTASH_REDIS') ||
+      k === 'REDIS_URL' ||
+      k === 'KV_URL'
+  );
+
   const redis = getRedisConfig();
   if (redis) {
     try {
       const results = await redisPipeline([
-        ['LRANGE', 'portfolio:visits', 0, 499],
-        ['LRANGE', 'portfolio:resume_events', 0, 499],
+        ['LRANGE', 'portfolio:visits', 0, 1999],
+        ['LRANGE', 'portfolio:resume_events', 0, 1999],
         ['GET', 'portfolio:visit_count'],
         ['SCARD', 'portfolio:unique_visitors'],
         ['GET', 'portfolio:resume_download_count'],
@@ -413,6 +421,7 @@ export async function GET(request: Request): Promise<Response> {
       return Response.json({
         ok: true,
         storageMode: 'redis',
+        detectedRedisKeys,
         totalVisits: Number(results?.[2]?.result || visits.length),
         uniqueVisitors: Number(results?.[3]?.result || 0),
         totalDownloads: Number(
@@ -431,6 +440,7 @@ export async function GET(request: Request): Promise<Response> {
   return Response.json({
     ok: true,
     storageMode: 'memory',
+    detectedRedisKeys,
     totalVisits: mem.totalVisits,
     uniqueVisitors: mem.uniqueVisitorIds.length,
     totalDownloads: mem.totalDownloads,
