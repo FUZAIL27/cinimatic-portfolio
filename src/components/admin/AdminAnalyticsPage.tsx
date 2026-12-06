@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Lock,
   Eye,
@@ -23,6 +23,8 @@ import {
   Search,
   ShieldCheck,
   TrendingUp,
+  Calendar,
+  ArrowRight,
 } from 'lucide-react';
 import {
   formatIST,
@@ -59,8 +61,27 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
   const [dataError, setDataError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
   const [resumeFilter, setResumeFilter] = useState<ResumeFilter>('all');
+  const [selectedDateKey, setSelectedDateKey] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
+  const detailsSectionRef = useRef<HTMLDivElement>(null);
+
+  const jumpToDetails = useCallback(
+    (
+      tab: DashboardTab,
+      options?: { resumeFilter?: ResumeFilter; dateKey?: string }
+    ) => {
+      setActiveTab(tab);
+      if (options?.resumeFilter) {
+        setResumeFilter(options.resumeFilter);
+      }
+      setSelectedDateKey(options?.dateKey ?? 'all');
+      setTimeout(() => {
+        detailsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    },
+    []
+  );
 
   const [liveIST, setLiveIST] = useState(() => formatIST(new Date()));
   const [gaIdInput, setGaIdInput] = useState(() => getConfiguredGAMeasurementId());
@@ -196,6 +217,14 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
         deviceCounts: { Desktop: 0, Mobile: 0, Tablet: 0 },
         topReferrers: [] as [string, number][],
         dailySeries: [] as { dateKey: string; label: string; visits: number; downloads: number }[],
+        dateSummaries: [] as {
+          dateKey: string;
+          istDate: string;
+          visits: number;
+          uniqueVisitors: number;
+          downloads: number;
+          views: number;
+        }[],
       };
     }
 
@@ -213,13 +242,65 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
     const deviceCounts = { Desktop: 0, Mobile: 0, Tablet: 0 };
     const refMap = new Map<string, number>();
 
+    const dateMap = new Map<
+      string,
+      {
+        dateKey: string;
+        istDate: string;
+        visits: number;
+        visitorIds: Set<string>;
+        downloads: number;
+        views: number;
+      }
+    >();
+
+    const ensureDateBucket = (dateKey: string, istDate: string) => {
+      let bucket = dateMap.get(dateKey);
+      if (!bucket) {
+        bucket = {
+          dateKey,
+          istDate,
+          visits: 0,
+          visitorIds: new Set<string>(),
+          downloads: 0,
+          views: 0,
+        };
+        dateMap.set(dateKey, bucket);
+      }
+      return bucket;
+    };
+
     snapshot.visits.forEach((v) => {
       if (v.device in deviceCounts) {
         deviceCounts[v.device] += 1;
       }
       const ref = v.referrer || 'Direct';
       refMap.set(ref, (refMap.get(ref) || 0) + 1);
+
+      const bucket = ensureDateBucket(v.istDateKey, v.istDate);
+      bucket.visits += 1;
+      bucket.visitorIds.add(v.visitorId);
     });
+
+    snapshot.resumeEvents.forEach((r) => {
+      const bucket = ensureDateBucket(r.istDateKey, r.istDate);
+      if (r.actionType === 'resume_view') {
+        bucket.views += 1;
+      } else {
+        bucket.downloads += 1;
+      }
+    });
+
+    const dateSummaries = Array.from(dateMap.values())
+      .map((b) => ({
+        dateKey: b.dateKey,
+        istDate: b.istDate,
+        visits: b.visits,
+        uniqueVisitors: b.visitorIds.size,
+        downloads: b.downloads,
+        views: b.views,
+      }))
+      .sort((a, b) => b.dateKey.localeCompare(a.dateKey));
 
     const topReferrers = Array.from(refMap.entries())
       .sort((a, b) => b[1] - a[1])
@@ -251,6 +332,7 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
       deviceCounts,
       topReferrers,
       dailySeries,
+      dateSummaries,
     };
   }, [snapshot, liveIST.istDateKey]);
 
@@ -258,6 +340,7 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
     if (!snapshot) return [];
     const q = searchQuery.trim().toLowerCase();
     return snapshot.resumeEvents.filter((r) => {
+      if (selectedDateKey !== 'all' && r.istDateKey !== selectedDateKey) return false;
       if (resumeFilter === 'downloads' && r.actionType === 'resume_view') return false;
       if (resumeFilter === 'views' && r.actionType !== 'resume_view') return false;
       if (!q) return true;
@@ -272,14 +355,15 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
         r.visitorId.toLowerCase().includes(q)
       );
     });
-  }, [snapshot, resumeFilter, searchQuery]);
+  }, [snapshot, resumeFilter, selectedDateKey, searchQuery]);
 
   const filteredVisits = useMemo(() => {
     if (!snapshot) return [];
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return snapshot.visits;
-    return snapshot.visits.filter(
-      (v) =>
+    return snapshot.visits.filter((v) => {
+      if (selectedDateKey !== 'all' && v.istDateKey !== selectedDateKey) return false;
+      if (!q) return true;
+      return (
         v.istDate.toLowerCase().includes(q) ||
         v.istTime.toLowerCase().includes(q) ||
         v.location.toLowerCase().includes(q) ||
@@ -288,8 +372,9 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
         v.os.toLowerCase().includes(q) ||
         v.referrer.toLowerCase().includes(q) ||
         v.visitorId.toLowerCase().includes(q)
-    );
-  }, [snapshot, searchQuery]);
+      );
+    });
+  }, [snapshot, selectedDateKey, searchQuery]);
 
   const configuredGA = getConfiguredGAMeasurementId();
   const maxChartVal = Math.max(1, ...metrics.dailySeries.map((d) => Math.max(d.visits, d.downloads)));
@@ -527,9 +612,17 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
           </div>
         )}
 
-        {/* 4 Summary KPI Cards */}
+        {/* 4 Summary KPI Cards (Clickable to Jump Directly to Detailed Logs) */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-5 rounded-2xl bg-slate-900/70 border border-cyan-500/20 space-y-2">
+          <button
+            type="button"
+            onClick={() => jumpToDetails('visitors', { dateKey: 'all' })}
+            className={`text-left p-5 rounded-2xl bg-slate-900/70 border transition-all group cursor-pointer hover:-translate-y-0.5 ${
+              activeTab === 'visitors'
+                ? 'border-cyan-400 shadow-[0_0_25px_rgba(6,182,212,0.2)]'
+                : 'border-cyan-500/20 hover:border-cyan-400/60'
+            } space-y-2`}
+          >
             <div className="flex items-center justify-between text-xs font-mono text-slate-400">
               <span>TOTAL SITE VISITS</span>
               <Users size={16} className="text-cyan-400" />
@@ -537,12 +630,21 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
             <div className="font-heading font-black text-3xl text-white">
               {snapshot?.totalVisits ?? 0}
             </div>
-            <div className="text-[11px] font-mono text-cyan-300">
-              Today (IST): {metrics.todayVisits} visits
+            <div className="flex items-center justify-between text-[11px] font-mono text-cyan-300">
+              <span>Today (IST): {metrics.todayVisits} visits</span>
+              <ArrowRight size={12} className="opacity-60 group-hover:translate-x-0.5 group-hover:opacity-100 transition-all" />
             </div>
-          </div>
+          </button>
 
-          <div className="p-5 rounded-2xl bg-slate-900/70 border border-violet-500/20 space-y-2">
+          <button
+            type="button"
+            onClick={() => jumpToDetails('visitors', { dateKey: 'all' })}
+            className={`text-left p-5 rounded-2xl bg-slate-900/70 border transition-all group cursor-pointer hover:-translate-y-0.5 ${
+              activeTab === 'visitors'
+                ? 'border-violet-400 shadow-[0_0_25px_rgba(139,92,246,0.2)]'
+                : 'border-violet-500/20 hover:border-violet-400/60'
+            } space-y-2`}
+          >
             <div className="flex items-center justify-between text-xs font-mono text-slate-400">
               <span>UNIQUE VISITORS</span>
               <Globe size={16} className="text-violet-400" />
@@ -550,12 +652,21 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
             <div className="font-heading font-black text-3xl text-white">
               {snapshot?.uniqueVisitors ?? 0}
             </div>
-            <div className="text-[11px] font-mono text-violet-300">
-              Distinct browser profiles tracked
+            <div className="flex items-center justify-between text-[11px] font-mono text-violet-300">
+              <span>Click to view visitor log</span>
+              <ArrowRight size={12} className="opacity-60 group-hover:translate-x-0.5 group-hover:opacity-100 transition-all" />
             </div>
-          </div>
+          </button>
 
-          <div className="p-5 rounded-2xl bg-slate-900/70 border border-emerald-500/20 space-y-2">
+          <button
+            type="button"
+            onClick={() => jumpToDetails('resumes', { resumeFilter: 'downloads', dateKey: 'all' })}
+            className={`text-left p-5 rounded-2xl bg-slate-900/70 border transition-all group cursor-pointer hover:-translate-y-0.5 ${
+              activeTab === 'resumes' && resumeFilter === 'downloads'
+                ? 'border-emerald-400 shadow-[0_0_25px_rgba(16,185,129,0.2)]'
+                : 'border-emerald-500/20 hover:border-emerald-400/60'
+            } space-y-2`}
+          >
             <div className="flex items-center justify-between text-xs font-mono text-slate-400">
               <span>RESUME DOWNLOADS</span>
               <FileDown size={16} className="text-emerald-400" />
@@ -563,12 +674,21 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
             <div className="font-heading font-black text-3xl text-white">
               {snapshot?.totalDownloads ?? 0}
             </div>
-            <div className="text-[11px] font-mono text-emerald-300">
-              Today: {metrics.todayDownloads} • PDF: {metrics.pdfDownloads} • Print: {metrics.printPreviews}
+            <div className="flex items-center justify-between text-[11px] font-mono text-emerald-300">
+              <span>Today: {metrics.todayDownloads} • PDF: {metrics.pdfDownloads} • Print: {metrics.printPreviews}</span>
+              <ArrowRight size={12} className="opacity-60 group-hover:translate-x-0.5 group-hover:opacity-100 transition-all" />
             </div>
-          </div>
+          </button>
 
-          <div className="p-5 rounded-2xl bg-slate-900/70 border border-amber-500/20 space-y-2">
+          <button
+            type="button"
+            onClick={() => jumpToDetails('resumes', { resumeFilter: 'all', dateKey: 'all' })}
+            className={`text-left p-5 rounded-2xl bg-slate-900/70 border transition-all group cursor-pointer hover:-translate-y-0.5 ${
+              activeTab === 'resumes' && resumeFilter === 'all'
+                ? 'border-amber-400 shadow-[0_0_25px_rgba(245,158,11,0.2)]'
+                : 'border-amber-500/20 hover:border-amber-400/60'
+            } space-y-2`}
+          >
             <div className="flex items-center justify-between text-xs font-mono text-slate-400">
               <span>RESUME CONVERSION</span>
               <TrendingUp size={16} className="text-amber-400" />
@@ -576,14 +696,18 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
             <div className="font-heading font-black text-3xl text-white">
               {metrics.conversionRate}%
             </div>
-            <div className="text-[11px] font-mono text-amber-300">
-              {metrics.resumeViews} modal views recorded
+            <div className="flex items-center justify-between text-[11px] font-mono text-amber-300">
+              <span>{metrics.resumeViews} views • Click for all activity</span>
+              <ArrowRight size={12} className="opacity-60 group-hover:translate-x-0.5 group-hover:opacity-100 transition-all" />
             </div>
-          </div>
+          </button>
         </section>
 
         {/* Sub-page Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
+        <div
+          ref={detailsSectionRef}
+          className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4 scroll-mt-24"
+        >
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -600,7 +724,10 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
 
             <button
               type="button"
-              onClick={() => setActiveTab('resumes')}
+              onClick={() => {
+                setActiveTab('resumes');
+                setResumeFilter('all');
+              }}
               className={`px-4 py-2 rounded-xl text-xs font-mono font-bold transition-all inline-flex items-center gap-2 ${
                 activeTab === 'resumes'
                   ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50'
@@ -608,7 +735,9 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
               }`}
             >
               <FileDown size={14} />
-              <span>RESUME DOWNLOADS ({snapshot?.resumeEvents.length ?? 0})</span>
+              <span>
+                RESUME DOWNLOADS ({snapshot?.totalDownloads ?? 0} DL • {metrics.resumeViews} VIEW)
+              </span>
             </button>
 
             <button
@@ -671,17 +800,21 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
                     const visitHeight = Math.max(6, Math.round((day.visits / maxChartVal) * 100));
                     const dlHeight = Math.max(4, Math.round((day.downloads / maxChartVal) * 100));
                     return (
-                      <div key={day.dateKey} className="flex flex-col items-center justify-end h-full gap-2">
+                      <button
+                        type="button"
+                        key={day.dateKey}
+                        onClick={() => jumpToDetails('visitors', { dateKey: day.dateKey })}
+                        title={`Click to view ${day.label} details: ${day.visits} visits, ${day.downloads} downloads`}
+                        className="flex flex-col items-center justify-end h-full gap-2 rounded-xl hover:bg-white/[0.04] p-1 transition-colors cursor-pointer"
+                      >
                         <div className="flex items-end gap-1.5 h-36 w-full justify-center">
                           <div
                             className="w-3 sm:w-4 rounded-t-md bg-gradient-to-t from-cyan-600 to-cyan-400 transition-all"
                             style={{ height: `${day.visits > 0 ? visitHeight : 4}%`, opacity: day.visits > 0 ? 1 : 0.2 }}
-                            title={`${day.label}: ${day.visits} visits`}
                           />
                           <div
                             className="w-3 sm:w-4 rounded-t-md bg-gradient-to-t from-emerald-600 to-emerald-400 transition-all"
                             style={{ height: `${day.downloads > 0 ? dlHeight : 4}%`, opacity: day.downloads > 0 ? 1 : 0.2 }}
-                            title={`${day.label}: ${day.downloads} resume downloads`}
                           />
                         </div>
                         <div className="text-center">
@@ -690,10 +823,35 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
                             {day.visits}/{day.downloads}
                           </span>
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
+
+                {/* Date-Wise Totals Summary (IST) */}
+                {metrics.dateSummaries.length > 0 && (
+                  <div className="space-y-2 pt-1">
+                    <div className="text-[11px] font-mono text-slate-400 uppercase flex items-center gap-1.5">
+                      <Calendar size={12} className="text-cyan-400" />
+                      <span>DATE-WISE TOTALS (CLICK A DATE TO INSPECT)</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {metrics.dateSummaries.map((ds) => (
+                        <button
+                          key={ds.dateKey}
+                          type="button"
+                          onClick={() => jumpToDetails(ds.downloads > 0 ? 'resumes' : 'visitors', { dateKey: ds.dateKey })}
+                          className="px-3 py-1.5 rounded-xl bg-slate-950/80 border border-white/10 hover:border-cyan-400/50 text-[11px] font-mono transition-all flex items-center gap-2 cursor-pointer"
+                        >
+                          <span className="text-white font-bold">{ds.istDate}</span>
+                          <span className="text-cyan-300">{ds.visits} Visits</span>
+                          <span className="text-slate-600">•</span>
+                          <span className="text-emerald-300">{ds.downloads} DL</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Google Analytics 4 Configuration & Live Status */}
@@ -869,6 +1027,123 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
                 )}
               </div>
             </div>
+
+            {/* Live Resume Downloads & Site Visitors Preview Right on Overview */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Latest Resume Downloads & Views */}
+              <div className="p-6 rounded-3xl bg-slate-900/60 border border-emerald-500/20 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-heading font-bold text-sm text-white uppercase tracking-wider">
+                      RECENT RESUME DOWNLOADS (IST)
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Exact India date &amp; time when someone downloaded or opened your resume
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => jumpToDetails('resumes', { resumeFilter: 'all', dateKey: 'all' })}
+                    className="text-[11px] font-mono font-bold text-emerald-300 hover:text-white inline-flex items-center gap-1"
+                  >
+                    <span>ALL ({snapshot?.resumeEvents.length ?? 0})</span>
+                    <ArrowRight size={12} />
+                  </button>
+                </div>
+
+                {!snapshot?.resumeEvents.length ? (
+                  <p className="text-xs text-slate-500 font-mono py-4">
+                    No resume downloads or views recorded yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                    {snapshot.resumeEvents.slice(0, 6).map((ev) => (
+                      <div
+                        key={ev.id}
+                        className="p-3 rounded-2xl bg-slate-950/70 border border-white/5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                                ev.actionType === 'pdf_download'
+                                  ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/30'
+                                  : ev.actionType === 'print_preview'
+                                    ? 'bg-sky-950/70 text-sky-300 border border-sky-500/30'
+                                    : 'bg-slate-800 text-slate-300 border border-white/10'
+                              }`}
+                            >
+                              {ev.label}
+                            </span>
+                            <span className="text-slate-300 font-medium">{ev.location}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-400 font-mono">
+                            {ev.device} • {ev.browser} ({ev.os}) • {ev.referrer}
+                          </div>
+                        </div>
+                        <div className="text-right font-mono">
+                          <span className="text-white font-semibold block">{ev.istDate}</span>
+                          <span className="text-[11px] text-cyan-300">{ev.istTime}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Latest Site Visitors */}
+              <div className="p-6 rounded-3xl bg-slate-900/60 border border-violet-500/20 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-heading font-bold text-sm text-white uppercase tracking-wider">
+                      RECENT SITE VISITORS (IST)
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Exact India date &amp; time, location, and device for recent visits
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => jumpToDetails('visitors', { dateKey: 'all' })}
+                    className="text-[11px] font-mono font-bold text-violet-300 hover:text-white inline-flex items-center gap-1"
+                  >
+                    <span>ALL ({snapshot?.visits.length ?? 0})</span>
+                    <ArrowRight size={12} />
+                  </button>
+                </div>
+
+                {!snapshot?.visits.length ? (
+                  <p className="text-xs text-slate-500 font-mono py-4">
+                    No visitor records yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                    {snapshot.visits.slice(0, 6).map((v) => (
+                      <div
+                        key={v.id}
+                        className="p-3 rounded-2xl bg-slate-950/70 border border-white/5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-[11px] text-violet-300 font-bold">
+                              {v.visitorId}
+                            </span>
+                            <span className="text-slate-200 font-medium">{v.location}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-400 font-mono">
+                            {v.device} • {v.os} • {v.browser} • {v.referrer}
+                          </div>
+                        </div>
+                        <div className="text-right font-mono">
+                          <span className="text-white font-semibold block">{v.istDate}</span>
+                          <span className="text-[11px] text-cyan-300">{v.istTime}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
 
@@ -889,9 +1164,9 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
               <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-950 border border-white/10">
                 {(
                   [
-                    { id: 'all', label: 'All' },
-                    { id: 'downloads', label: 'Downloads Only' },
-                    { id: 'views', label: 'Views Only' },
+                    { id: 'all', label: `All (${snapshot?.resumeEvents.length ?? 0})` },
+                    { id: 'downloads', label: `Downloads (${metrics.pdfDownloads + metrics.printPreviews})` },
+                    { id: 'views', label: `Views (${metrics.resumeViews})` },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -909,6 +1184,41 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
                 ))}
               </div>
             </div>
+
+            {/* Date-wise Resume Totals Filter Bar */}
+            {metrics.dateSummaries.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-[11px] font-mono text-slate-400 inline-flex items-center gap-1.5 mr-1">
+                  <Calendar size={12} className="text-emerald-400" />
+                  DATE TOTALS:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDateKey('all')}
+                  className={`px-3 py-1 rounded-lg text-[11px] font-mono transition-all ${
+                    selectedDateKey === 'all'
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 font-bold'
+                      : 'bg-slate-950 text-slate-400 border border-white/10 hover:text-white'
+                  }`}
+                >
+                  All Dates ({snapshot?.totalDownloads ?? 0} DL • {metrics.resumeViews} View)
+                </button>
+                {metrics.dateSummaries.map((ds) => (
+                  <button
+                    key={ds.dateKey}
+                    type="button"
+                    onClick={() => setSelectedDateKey(ds.dateKey)}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-mono transition-all ${
+                      selectedDateKey === ds.dateKey
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 font-bold'
+                        : 'bg-slate-950 text-slate-300 border border-white/10 hover:border-emerald-400/40'
+                    }`}
+                  >
+                    {ds.istDate}: {ds.downloads} DL • {ds.views} View
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
@@ -972,14 +1282,54 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
         {/* ======================================================= */}
         {activeTab === 'visitors' && (
           <div className="p-6 rounded-3xl bg-slate-900/60 border border-white/10 space-y-5">
-            <div>
-              <h2 className="font-heading font-bold text-base text-white">
-                SITE VISITORS LOG (INDIA STANDARD TIME)
-              </h2>
-              <p className="text-xs text-slate-400">
-                Complete timeline of visitors with exact India date &amp; time, location, device profile, and referrer.
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-heading font-bold text-base text-white">
+                  SITE VISITORS LOG (INDIA STANDARD TIME)
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Complete timeline of visitors with exact India date &amp; time, location, device profile, and referrer.
+                </p>
+              </div>
+              <div className="px-3 py-1.5 rounded-xl bg-violet-950/50 border border-violet-500/30 text-xs font-mono text-violet-300 font-bold">
+                Showing {filteredVisits.length} of {snapshot?.totalVisits ?? 0} total visits
+              </div>
             </div>
+
+            {/* Date-wise Visitor Totals Filter Bar */}
+            {metrics.dateSummaries.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-[11px] font-mono text-slate-400 inline-flex items-center gap-1.5 mr-1">
+                  <Calendar size={12} className="text-violet-400" />
+                  DATE TOTALS:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDateKey('all')}
+                  className={`px-3 py-1 rounded-lg text-[11px] font-mono transition-all ${
+                    selectedDateKey === 'all'
+                      ? 'bg-violet-500/20 text-violet-300 border border-violet-400/50 font-bold'
+                      : 'bg-slate-950 text-slate-400 border border-white/10 hover:text-white'
+                  }`}
+                >
+                  All Dates ({snapshot?.totalVisits ?? 0} Visits)
+                </button>
+                {metrics.dateSummaries.map((ds) => (
+                  <button
+                    key={ds.dateKey}
+                    type="button"
+                    onClick={() => setSelectedDateKey(ds.dateKey)}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-mono transition-all ${
+                      selectedDateKey === ds.dateKey
+                        ? 'bg-violet-500/20 text-violet-300 border border-violet-400/50 font-bold'
+                        : 'bg-slate-950 text-slate-300 border border-white/10 hover:border-violet-400/40'
+                    }`}
+                  >
+                    {ds.istDate}: {ds.visits} Visits ({ds.uniqueVisitors} Unique)
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
