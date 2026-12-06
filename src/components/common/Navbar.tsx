@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Volume2, VolumeX, Menu, X, FileText, Sparkles, Terminal, Film, Bot } from 'lucide-react';
+import { Volume2, VolumeX, Menu, X, FileText, Sparkles, Terminal, Film, Bot, LogIn } from 'lucide-react';
 import { PORTFOLIO_DATA } from '../../data/portfolioData';
 import { useExperienceMode } from '../../context/ExperienceModeContext';
 import { AIVoicePlayer } from './AIVoicePlayer';
@@ -11,6 +11,7 @@ interface NavbarProps {
   onToggleAudio: () => void;
   onOpenEasterEgg: () => void;
   onOpenResume: () => void;
+  onOpenLogin?: () => void;
   onOpenExperienceMode?: () => void;
   activeMode?: string;
 }
@@ -22,6 +23,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onToggleAudio,
   onOpenEasterEgg,
   onOpenResume,
+  onOpenLogin,
   onOpenExperienceMode,
   activeMode,
 }) => {
@@ -235,6 +237,19 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>RESUME</span>
             </button>
 
+            {/* Owner Login Trigger */}
+            {onOpenLogin && (
+              <button
+                onClick={onOpenLogin}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-medium tracking-wider text-slate-300 hover:text-cyan-300 bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 transition-all focus:outline-none"
+                title="Owner Login"
+                aria-label="Owner Login"
+              >
+                <LogIn size={13} />
+                <span className="hidden xl:inline">LOGIN</span>
+              </button>
+            )}
+
             {/* Mobile Menu Hamburger */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -359,6 +374,19 @@ export const Navbar: React.FC<NavbarProps> = ({
               <Sparkles size={14} />
               SECRET DEVELOPER LAYER
             </button>
+
+            {onOpenLogin && (
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenLogin();
+                }}
+                className="w-full py-2.5 rounded-xl font-mono text-xs text-center text-slate-300 border border-white/10 bg-slate-900/80 hover:text-cyan-300 flex items-center justify-center gap-2"
+              >
+                <LogIn size={14} />
+                LOGIN
+              </button>
+            )}
           </div>
         </div>
       )}

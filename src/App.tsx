@@ -19,8 +19,9 @@ import { useScrollProgress } from './hooks/useScrollProgress';
 import { useAudio } from './hooks/useAudio';
 import { ExperienceModeProvider, useExperienceMode } from './context/ExperienceModeContext';
 import type { ProjectItem } from './data/portfolioData';
+import { trackSiteVisit, trackGAEvent } from './utils/analytics';
 
-// Code-split heavy interactive modals so they are loaded on-demand
+// Code-split heavy interactive modals & private admin page so they are loaded on-demand
 const EasterEggModal = lazy(() =>
   import('./components/common/EasterEggModal').then((m) => ({ default: m.EasterEggModal }))
 );
@@ -30,16 +31,59 @@ const ProjectModal = lazy(() =>
 const ResumeModal = lazy(() =>
   import('./components/common/ResumeModal').then((m) => ({ default: m.ResumeModal }))
 );
+const AdminAnalyticsPage = lazy(() =>
+  import('./components/admin/AdminAnalyticsPage').then((m) => ({ default: m.AdminAnalyticsPage }))
+);
+
+function isAdminPathname(pathname: string): boolean {
+  return pathname === '/admin' || pathname === '/login';
+}
 
 function PortfolioContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [isEasterEggOpen, setIsEasterEggOpen] = useState(false);
   const [isResumeOpen, setIsResumeOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
+  const [isAdminPage, setIsAdminPage] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? isAdminPathname(window.location.pathname) : false
+  );
 
   const { progress, activeSection, scrollToSection, isReducedMotion } = useScrollProgress();
   const { isPlaying: isAudioPlaying, toggleAudio, playBlip } = useAudio();
   const { activeMode, toggleSelector } = useExperienceMode();
+
+  // Sync browser back/forward navigation between portfolio and /login
+  useEffect(() => {
+    const handlePopState = () => {
+      setIsAdminPage(isAdminPathname(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Silently record visitor session & GA4 page_view on public portfolio
+  useEffect(() => {
+    if (!isAdminPage) {
+      void trackSiteVisit(activeMode);
+    }
+  }, [isAdminPage, activeMode]);
+
+  const handleOpenLogin = useCallback(() => {
+    playBlip(640);
+    setIsAdminPage(true);
+    if (typeof window !== 'undefined' && !isAdminPathname(window.location.pathname)) {
+      window.history.pushState({ admin: true }, '', '/login');
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [playBlip]);
+
+  const handleBackToPortfolio = useCallback(() => {
+    setIsAdminPage(false);
+    if (typeof window !== 'undefined' && isAdminPathname(window.location.pathname)) {
+      window.history.pushState({ admin: false }, '', '/');
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
 
   // Keyboard shortcut listener: 'F' opens Easter Egg, ESC closes modals
   useEffect(() => {
@@ -82,6 +126,20 @@ function PortfolioContent() {
     [scrollToSection, playBlip]
   );
 
+  if (isAdminPage) {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-[#030712] flex items-center justify-center text-xs font-mono text-cyan-400">
+            LOADING ANALYTICS...
+          </div>
+        }
+      >
+        <AdminAnalyticsPage onBackToPortfolio={handleBackToPortfolio} />
+      </Suspense>
+    );
+  }
+
   return (
     <div className={`relative min-h-screen bg-[#030712] text-slate-100 overflow-x-hidden select-auto font-sans ${activeMode === 'cinematic' ? 'cinematic-experience' : ''}`}>
       {/* 1. Cinematic Loading Screen */}
@@ -110,6 +168,7 @@ function PortfolioContent() {
           setIsResumeOpen(true);
           playBlip(540);
         }}
+        onOpenLogin={handleOpenLogin}
         onOpenExperienceMode={toggleSelector}
         activeMode={activeMode}
       />
@@ -141,6 +200,7 @@ function PortfolioContent() {
         <ProjectsSection
           onSelectProject={(project) => {
             setSelectedProject(project);
+            trackGAEvent('project_view', { project_title: project.title, category: project.category });
             playBlip(800);
           }}
         />

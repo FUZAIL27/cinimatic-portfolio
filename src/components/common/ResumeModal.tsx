@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X, Download, Printer, MapPin, Briefcase, GraduationCap, Award, Phone, Mail, FolderGit2, Cpu } from 'lucide-react';
 import { GithubIcon, LinkedinIcon } from './BrandIcons';
 import { PORTFOLIO_DATA } from '../../data/portfolioData';
+import { trackResumeEvent } from '../../utils/analytics';
 
 interface ResumeModalProps {
   isOpen: boolean;
@@ -9,9 +10,17 @@ interface ResumeModalProps {
 }
 
 export const ResumeModal: React.FC<ResumeModalProps> = ({ isOpen, onClose }) => {
+  useEffect(() => {
+    if (isOpen) {
+      void trackResumeEvent('resume_view', 'Resume Modal Opened');
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const handleDownload = () => {
+    void trackResumeEvent('print_preview', 'Print / HTML Preview');
+
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       alert('Pop-up blocked. Please allow popups to view/print the resume.');
@@ -50,8 +59,8 @@ export const ResumeModal: React.FC<ResumeModalProps> = ({ isOpen, onClose }) => 
         <div class="no-print" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; background: #f1f5f9; padding: 12px 18px; border-radius: 8px;">
           <span style="font-size: 13px; color: #334155; font-weight: 600;">Print-optimized view ready. Save as PDF or print.</span>
           <div style="display: flex; gap: 10px;">
-            <a href="/Fuzail_Ahmed_Resume.pdf" download="Fuzail_Ahmed_Resume.pdf" style="padding: 8px 16px; background: #0284c7; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; text-decoration: none; font-size: 12px;">Download .PDF Directly</a>
-            <button onclick="window.print()" style="padding: 8px 16px; background: #0f172a; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 12px;">Print / Save via Browser</button>
+            <a href="/Fuzail_Ahmed_Resume.pdf" download="Fuzail_Ahmed_Resume.pdf" onclick="try{navigator.sendBeacon('/api/analytics', new Blob([JSON.stringify({eventType:'resume_download',actionType:'pdf_download',label:'Popup Direct PDF Download'})], {type:'application/json'}))}catch(e){}" style="padding: 8px 16px; background: #0284c7; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; text-decoration: none; font-size: 12px;">Download .PDF Directly</a>
+            <button onclick="try{navigator.sendBeacon('/api/analytics', new Blob([JSON.stringify({eventType:'resume_download',actionType:'print_preview',label:'Popup Browser Print / Save PDF'})], {type:'application/json'}))}catch(e){};window.print()" style="padding: 8px 16px; background: #0f172a; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 12px;">Print / Save via Browser</button>
           </div>
         </div>
 
@@ -156,6 +165,7 @@ export const ResumeModal: React.FC<ResumeModalProps> = ({ isOpen, onClose }) => 
             <a
               href="/Fuzail_Ahmed_Resume.pdf"
               download="Fuzail_Ahmed_Resume.pdf"
+              onClick={() => void trackResumeEvent('pdf_download', 'Direct PDF Download')}
               className="btn-primary text-xs py-2 px-3.5 inline-flex items-center gap-1.5"
               title="Download compiled PDF file directly"
             >
@@ -386,6 +396,7 @@ export const ResumeModal: React.FC<ResumeModalProps> = ({ isOpen, onClose }) => 
             <a
               href="/Fuzail_Ahmed_Resume.pdf"
               download="Fuzail_Ahmed_Resume.pdf"
+              onClick={() => void trackResumeEvent('pdf_download', 'Bottom CTA PDF Download')}
               className="btn-primary text-xs py-2 px-5 inline-flex items-center gap-2 whitespace-nowrap"
             >
               <Download size={14} />
